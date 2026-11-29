@@ -87,7 +87,7 @@
         <p class="muted">{{ $invoice->notes }}</p>
     @endif
 
-    @if ($invoice->status->value === 'paid')
+    @if ($invoice->status->value === 'paid' && $invoice->paid_at)
         <p class="muted">Paid on {{ $invoice->paid_at->format('M j, Y') }}</p>
     @endif
 

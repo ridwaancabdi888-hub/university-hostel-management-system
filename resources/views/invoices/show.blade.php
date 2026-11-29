@@ -73,7 +73,7 @@
                 <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">{{ $invoice->notes }}</p>
             @endif
 
-            @if ($invoice->status === \App\Enums\InvoiceStatus::Paid)
+            @if ($invoice->status === \App\Enums\InvoiceStatus::Paid && $invoice->paid_at)
                 <p class="mt-4 text-sm text-green-600 dark:text-green-400">Paid in full on {{ $invoice->paid_at->format('M j, Y') }}</p>
             @endif
         </div>

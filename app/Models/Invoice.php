@@ -100,6 +100,37 @@ class Invoice extends Model
         return $this->amountPaid() > 0 ? 'partial' : 'unpaid';
     }
 
+    /**
+     * Recalculate the stored paid/unpaid status (and paid_at) from the
+     * recorded payments. A cancelled invoice is left untouched — the
+     * status column is only authoritative for cancellation; whether an
+     * active invoice is paid always follows its payments.
+     *
+     * An invoice counts as paid once its payments cover a non-zero total
+     * (compared in cents, so float sums such as 100.10 + 199.90 still
+     * settle a 300.00 invoice).
+     *
+     * Saves quietly by default (payment observers); pass $quietly = false
+     * when correcting a user edit so the corrected status is audit-logged.
+     */
+    public function syncPaymentStatus(bool $quietly = true): void
+    {
+        if ($this->status === InvoiceStatus::Cancelled) {
+            return;
+        }
+
+        $paidCents = (int) round((float) $this->payments()->sum('amount') * 100);
+        $totalCents = (int) round((float) $this->total_amount * 100);
+        $isFullyPaid = $totalCents > 0 && $paidCents >= $totalCents;
+
+        $attributes = [
+            'status' => $isFullyPaid ? InvoiceStatus::Paid : InvoiceStatus::Unpaid,
+            'paid_at' => $isFullyPaid ? ($this->payments()->latest('paid_at')->value('paid_at') ?? now()) : null,
+        ];
+
+        $quietly ? $this->updateQuietly($attributes) : $this->update($attributes);
+    }
+
     public function isOverdue(): bool
     {
         return $this->status !== InvoiceStatus::Cancelled && $this->balance() > 0 && $this->due_date->isPast();

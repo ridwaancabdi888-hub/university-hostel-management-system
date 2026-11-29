@@ -2,7 +2,6 @@
 
 namespace App\Observers;
 
-use App\Enums\InvoiceStatus;
 use App\Models\Invoice;
 use App\Models\Payment;
 
@@ -52,19 +51,7 @@ class PaymentObserver
      */
     private function syncInvoiceStatus(int $invoiceId): void
     {
-        $invoice = Invoice::find($invoiceId);
-
-        if (! $invoice || $invoice->status === InvoiceStatus::Cancelled) {
-            return;
-        }
-
-        $paid = $invoice->payments()->sum('amount');
-        $isFullyPaid = $paid >= $invoice->total_amount && $invoice->total_amount > 0;
-
-        $invoice->updateQuietly([
-            'status' => $isFullyPaid ? InvoiceStatus::Paid : InvoiceStatus::Unpaid,
-            'paid_at' => $isFullyPaid ? ($invoice->payments()->latest('paid_at')->value('paid_at') ?? now()) : null,
-        ]);
+        Invoice::find($invoiceId)?->syncPaymentStatus();
     }
 
     /**

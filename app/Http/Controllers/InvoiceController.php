@@ -131,9 +131,26 @@ class InvoiceController extends Controller
      */
     public function update(InvoiceRequest $request, Invoice $invoice): RedirectResponse
     {
-        $invoice->update($request->validated());
+        $data = $request->validated();
+        $requestedStatus = InvoiceStatus::from($data['status']);
 
-        return redirect()->route('invoices.show', $invoice)->with('status', 'Invoice updated.');
+        // Paid/unpaid is derived from the recorded payments, not from the
+        // form: otherwise raising a paid invoice's charges left it marked
+        // paid with a balance due, lowering an unpaid invoice's total to
+        // what was already paid left it "unpaid" (and overdue), and picking
+        // "Paid" with no payments stored a paid invoice without a paid_at.
+        DB::transaction(function () use ($invoice, $data) {
+            $invoice->update($data);
+            $invoice->syncPaymentStatus(quietly: false);
+        });
+
+        $message = 'Invoice updated.';
+
+        if ($requestedStatus === InvoiceStatus::Paid && $invoice->status !== InvoiceStatus::Paid && $invoice->balance() > 0) {
+            $message .= ' It is still unpaid because a balance of $'.number_format($invoice->balance(), 2).' remains — record a payment to settle it.';
+        }
+
+        return redirect()->route('invoices.show', $invoice)->with('status', $message);
     }
 
     /**

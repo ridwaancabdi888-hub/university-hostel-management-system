@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -35,7 +36,8 @@ class PaymentRequest extends FormRequest
     }
 
     /**
-     * Ensure the payment doesn't exceed the invoice's remaining balance.
+     * Ensure the invoice is still active and the payment doesn't exceed
+     * its remaining balance.
      */
     public function withValidator(Validator $validator): void
     {
@@ -45,6 +47,13 @@ class PaymentRequest extends FormRequest
             }
 
             $invoice = $this->route('invoice');
+
+            if ($invoice->status === InvoiceStatus::Cancelled) {
+                $validator->errors()->add('amount', 'Payments cannot be recorded against a cancelled invoice.');
+
+                return;
+            }
+
             $balance = $invoice->balance();
 
             if ((float) $this->input('amount') > $balance) {
