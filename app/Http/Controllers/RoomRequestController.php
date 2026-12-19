@@ -104,7 +104,28 @@ class RoomRequestController extends Controller
         $this->authorize('approve', $roomRequest);
 
         DB::transaction(function () use ($request, $roomRequest) {
+            // Re-read the request under a lock so a double click, a stale
+            // page or two staff members can't approve it twice.
+            $roomRequest = RoomRequest::lockForUpdate()->findOrFail($roomRequest->id);
+
+            if ($roomRequest->status !== RoomRequestStatus::Pending) {
+                throw ValidationException::withMessages(['room_id' => 'This room request has already been reviewed.']);
+            }
+
+            $hasActiveAllocation = RoomAllocation::where('student_profile_id', $roomRequest->student_profile_id)
+                ->where('status', AllocationStatus::Active)
+                ->exists();
+
+            if ($hasActiveAllocation) {
+                throw ValidationException::withMessages(['room_id' => 'This student already has an active room allocation. Reject this request or vacate them first.']);
+            }
+
             $room = Room::lockForUpdate()->findOrFail($roomRequest->room_id);
+
+            if ($room->status !== RoomStatus::Available) {
+                throw ValidationException::withMessages(['room_id' => 'This room is not available for allocation.']);
+            }
+
             $beds = $room->availableBedNumbers();
 
             if ($beds === []) {
@@ -129,6 +150,7 @@ class RoomRequestController extends Controller
             $this->billFirstMonth($allocation, $room->roomType);
         });
 
+        $roomRequest->refresh();
         $roomRequest->studentProfile->user->notify(new RoomRequestApproved($roomRequest));
 
         return redirect()->route('room-requests.index')->with('status', 'Room request approved.');
@@ -140,6 +162,10 @@ class RoomRequestController extends Controller
     public function reject(RejectRoomRequestRequest $request, RoomRequest $roomRequest): RedirectResponse
     {
         $this->authorize('reject', $roomRequest);
+
+        if ($roomRequest->status !== RoomRequestStatus::Pending) {
+            return back()->with('error', 'This room request has already been reviewed.');
+        }
 
         $roomRequest->update([
             'status' => RoomRequestStatus::Rejected,
