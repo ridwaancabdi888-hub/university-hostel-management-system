@@ -141,6 +141,84 @@ class RoomRequestTest extends TestCase
         $this->assertSame(RoomRequestStatus::Pending, $roomRequest->fresh()->status);
     }
 
+    public function test_approving_an_already_approved_request_does_not_create_a_second_allocation(): void
+    {
+        $warden = User::factory()->create(['role' => Role::Warden]);
+        $room = Room::factory()->create(['capacity' => 2, 'occupied_beds' => 0]);
+        $roomRequest = RoomRequest::factory()->create(['room_id' => $room->id]);
+
+        $this->actingAs($warden)->post("/room-requests/{$roomRequest->id}/approve");
+        $this->actingAs($warden)->post("/room-requests/{$roomRequest->id}/approve")
+            ->assertSessionHasErrors('room_id');
+
+        $this->assertSame(1, RoomAllocation::where('student_profile_id', $roomRequest->student_profile_id)->count());
+        $this->assertSame(1, $room->fresh()->occupied_beds);
+    }
+
+    public function test_a_rejected_request_cannot_be_approved(): void
+    {
+        $warden = User::factory()->create(['role' => Role::Warden]);
+        $room = Room::factory()->create(['capacity' => 2, 'occupied_beds' => 0]);
+        $roomRequest = RoomRequest::factory()->create([
+            'room_id' => $room->id,
+            'status' => RoomRequestStatus::Rejected,
+        ]);
+
+        $this->actingAs($warden)->post("/room-requests/{$roomRequest->id}/approve")
+            ->assertSessionHasErrors('room_id');
+
+        $this->assertSame(RoomRequestStatus::Rejected, $roomRequest->fresh()->status);
+        $this->assertDatabaseMissing('room_allocations', ['student_profile_id' => $roomRequest->student_profile_id]);
+    }
+
+    public function test_approving_a_request_for_a_student_allocated_in_the_meantime_fails_cleanly(): void
+    {
+        $warden = User::factory()->create(['role' => Role::Warden]);
+        $roomRequest = RoomRequest::factory()->create([
+            'room_id' => Room::factory()->create(['capacity' => 2, 'occupied_beds' => 0])->id,
+        ]);
+
+        $otherRoom = Room::factory()->create(['capacity' => 2, 'occupied_beds' => 1]);
+        RoomAllocation::factory()->create([
+            'room_id' => $otherRoom->id,
+            'student_profile_id' => $roomRequest->student_profile_id,
+            'bed_number' => 1,
+        ]);
+
+        $this->actingAs($warden)->post("/room-requests/{$roomRequest->id}/approve")
+            ->assertSessionHasErrors('room_id');
+
+        $this->assertSame(RoomRequestStatus::Pending, $roomRequest->fresh()->status);
+        $this->assertSame(1, RoomAllocation::where('student_profile_id', $roomRequest->student_profile_id)->count());
+    }
+
+    public function test_approving_a_request_for_a_room_under_maintenance_fails_cleanly(): void
+    {
+        $warden = User::factory()->create(['role' => Role::Warden]);
+        $room = Room::factory()->underMaintenance()->create(['capacity' => 2, 'occupied_beds' => 0]);
+        $roomRequest = RoomRequest::factory()->create(['room_id' => $room->id]);
+
+        $this->actingAs($warden)->post("/room-requests/{$roomRequest->id}/approve")
+            ->assertSessionHasErrors('room_id');
+
+        $this->assertSame(RoomRequestStatus::Pending, $roomRequest->fresh()->status);
+        $this->assertDatabaseMissing('room_allocations', ['room_id' => $room->id]);
+    }
+
+    public function test_an_approved_request_cannot_be_rejected(): void
+    {
+        $warden = User::factory()->create(['role' => Role::Warden]);
+        $room = Room::factory()->create(['capacity' => 2, 'occupied_beds' => 0]);
+        $roomRequest = RoomRequest::factory()->create(['room_id' => $room->id]);
+
+        $this->actingAs($warden)->post("/room-requests/{$roomRequest->id}/approve");
+        $this->actingAs($warden)->post("/room-requests/{$roomRequest->id}/reject", [
+            'rejection_reason' => 'Changed my mind.',
+        ])->assertSessionHas('error');
+
+        $this->assertSame(RoomRequestStatus::Approved, $roomRequest->fresh()->status);
+    }
+
     public function test_staff_can_reject_a_pending_request(): void
     {
         $warden = User::factory()->create(['role' => Role::Warden]);
