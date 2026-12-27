@@ -96,10 +96,10 @@
             new Chart(document.getElementById('hostelChart'), {
                 type: 'bar',
                 data: {
-                    labels: {!! $byHostel->pluck('name')->toJson() !!},
+                    labels: @json($byHostel->pluck('name')),
                     datasets: [{
                         label: 'Occupancy Rate (%)',
-                        data: {!! $byHostel->pluck('rate')->toJson() !!},
+                        data: @json($byHostel->pluck('rate')),
                         backgroundColor: '#4f46e5',
                         borderRadius: 4,
                     }],

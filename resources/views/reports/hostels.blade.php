@@ -52,10 +52,10 @@
             new Chart(document.getElementById('revenueChart'), {
                 type: 'bar',
                 data: {
-                    labels: {!! $hostels->pluck('name')->toJson() !!},
+                    labels: @json($hostels->pluck('name')),
                     datasets: [{
                         label: 'Revenue',
-                        data: {!! $hostels->pluck('revenue')->toJson() !!},
+                        data: @json($hostels->pluck('revenue')),
                         backgroundColor: '#4f46e5',
                         borderRadius: 4,
                     }],

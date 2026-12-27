@@ -68,17 +68,17 @@
             new Chart(document.getElementById('monthlyChart'), {
                 type: 'bar',
                 data: {
-                    labels: {!! $monthlyBreakdown->pluck('label')->toJson() !!},
+                    labels: @json($monthlyBreakdown->pluck('label')),
                     datasets: [
                         {
                             label: 'Billed',
-                            data: {!! $monthlyBreakdown->pluck('billed')->toJson() !!},
+                            data: @json($monthlyBreakdown->pluck('billed')),
                             backgroundColor: '#4f46e5',
                             borderRadius: 4,
                         },
                         {
                             label: 'Collected',
-                            data: {!! $monthlyBreakdown->pluck('collected')->toJson() !!},
+                            data: @json($monthlyBreakdown->pluck('collected')),
                             backgroundColor: '#10b981',
                             borderRadius: 4,
                         },
@@ -87,8 +87,8 @@
                 options: { scales: { y: { beginAtZero: true } } },
             });
 
-            const statusLabels = {!! $byStatus->map(fn ($r) => \App\Enums\InvoiceStatus::from($r->status)->label())->toJson() !!};
-            const statusTotals = {!! $byStatus->pluck('total')->toJson() !!};
+            const statusLabels = @json($byStatus->map(fn ($r) => \App\Enums\InvoiceStatus::from($r->status)->label()));
+            const statusTotals = @json($byStatus->pluck('total'));
 
             new Chart(document.getElementById('statusChart'), {
                 type: 'doughnut',

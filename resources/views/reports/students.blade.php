@@ -65,9 +65,9 @@
             new Chart(document.getElementById('statusChart'), {
                 type: 'doughnut',
                 data: {
-                    labels: {!! $byStatus->map(fn ($r) => \App\Enums\StudentStatus::from($r->status)->label())->toJson() !!},
+                    labels: @json($byStatus->map(fn ($r) => \App\Enums\StudentStatus::from($r->status)->label())),
                     datasets: [{
-                        data: {!! $byStatus->pluck('count')->toJson() !!},
+                        data: @json($byStatus->pluck('count')),
                         backgroundColor: ['#f59e0b', '#10b981', '#ef4444', '#4f46e5', '#6b7280'],
                     }],
                 },
@@ -76,9 +76,9 @@
             new Chart(document.getElementById('yearLevelChart'), {
                 type: 'doughnut',
                 data: {
-                    labels: {!! $byYearLevel->map(fn ($r) => \App\Enums\YearLevel::from($r->year_level)->label())->toJson() !!},
+                    labels: @json($byYearLevel->map(fn ($r) => \App\Enums\YearLevel::from($r->year_level)->label())),
                     datasets: [{
-                        data: {!! $byYearLevel->pluck('count')->toJson() !!},
+                        data: @json($byYearLevel->pluck('count')),
                         backgroundColor: ['#4f46e5', '#0ea5e9', '#f59e0b', '#10b981', '#ec4899'],
                     }],
                 },
@@ -87,9 +87,9 @@
             new Chart(document.getElementById('genderChart'), {
                 type: 'doughnut',
                 data: {
-                    labels: {!! $byGender->map(fn ($r) => \App\Enums\Gender::from($r->gender)->label())->toJson() !!},
+                    labels: @json($byGender->map(fn ($r) => \App\Enums\Gender::from($r->gender)->label())),
                     datasets: [{
-                        data: {!! $byGender->pluck('count')->toJson() !!},
+                        data: @json($byGender->pluck('count')),
                         backgroundColor: ['#0ea5e9', '#ec4899', '#6b7280'],
                     }],
                 },

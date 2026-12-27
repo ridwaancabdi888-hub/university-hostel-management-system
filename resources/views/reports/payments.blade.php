@@ -153,8 +153,8 @@
     @push('scripts')
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
         <script>
-            const monthlyLabels = {!! $monthlyIncome->reverse()->values()->map(fn ($r) => \Illuminate\Support\Carbon::createFromFormat('Y-m', $r->month)->format('M Y'))->toJson() !!};
-            const monthlyTotals = {!! $monthlyIncome->reverse()->values()->pluck('total')->toJson() !!};
+            const monthlyLabels = {{ \Illuminate\Support\Js::from($monthlyIncome->reverse()->values()->map(fn ($r) => \Illuminate\Support\Carbon::createFromFormat('Y-m', $r->month)->format('M Y'))) }};
+            const monthlyTotals = @json($monthlyIncome->reverse()->values()->pluck('total'));
 
             new Chart(document.getElementById('monthlyIncomeChart'), {
                 type: 'line',
@@ -172,8 +172,8 @@
                 options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } },
             });
 
-            const methodLabels = {!! $byMethod->map(fn ($r) => \App\Enums\PaymentMethod::from($r->payment_method)->label())->toJson() !!};
-            const methodTotals = {!! $byMethod->pluck('total')->toJson() !!};
+            const methodLabels = @json($byMethod->map(fn ($r) => \App\Enums\PaymentMethod::from($r->payment_method)->label()));
+            const methodTotals = @json($byMethod->pluck('total'));
 
             new Chart(document.getElementById('methodChart'), {
                 type: 'doughnut',
